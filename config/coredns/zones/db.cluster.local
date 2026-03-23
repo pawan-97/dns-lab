@@ -1,0 +1,62 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Kubernetes-style cluster.local Zone (for CoreDNS)
+; Mimics how services are discovered in a K8s cluster
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    30
+$ORIGIN cluster.local.
+
+@       IN  SOA coredns.cluster.local. admin.cluster.local. (
+                    2024032301  ; Serial
+                    3600        ; Refresh
+                    900         ; Retry
+                    604800      ; Expire
+                    30          ; Negative Cache TTL
+                    )
+
+@       IN  NS  coredns.cluster.local.
+coredns IN  A   172.25.0.30
+
+; ═══════════════════════════════════════════════════════════════════════════
+; Kubernetes Service DNS Records
+; Format: <service>.<namespace>.svc.cluster.local
+; ═══════════════════════════════════════════════════════════════════════════
+
+; ── default namespace ──
+kubernetes.default.svc              IN  A   10.96.0.1
+nginx.default.svc                   IN  A   10.96.0.10
+redis.default.svc                   IN  A   10.96.0.11
+
+; ── kube-system namespace ──
+kube-dns.kube-system.svc            IN  A   10.96.0.10
+metrics-server.kube-system.svc      IN  A   10.96.0.20
+
+; ── production namespace ──
+frontend.production.svc             IN  A   10.96.1.10
+backend-api.production.svc          IN  A   10.96.1.20
+database.production.svc             IN  A   10.96.1.30
+cache.production.svc                IN  A   10.96.1.40
+
+; ── Headless service (no ClusterIP - returns Pod IPs) ──
+; Format: <pod-ip-dashed>.<service>.<namespace>.svc.cluster.local
+10-244-0-5.database-headless.production.svc     IN  A   10.244.0.5
+10-244-0-6.database-headless.production.svc     IN  A   10.244.0.6
+10-244-0-7.database-headless.production.svc     IN  A   10.244.0.7
+database-headless.production.svc                IN  A   10.244.0.5
+database-headless.production.svc                IN  A   10.244.0.6
+database-headless.production.svc                IN  A   10.244.0.7
+
+; ── ExternalName service ──
+; Maps to an external DNS name
+external-db.production.svc          IN  CNAME   rds.amazonaws.com.
+
+; ── SRV Records for service port discovery ──
+_http._tcp.frontend.production.svc      IN  SRV 0 100 80 frontend.production.svc.cluster.local.
+_http._tcp.backend-api.production.svc   IN  SRV 0 100 8080 backend-api.production.svc.cluster.local.
+_mysql._tcp.database.production.svc     IN  SRV 0 100 3306 database.production.svc.cluster.local.
+_redis._tcp.cache.production.svc        IN  SRV 0 100 6379 cache.production.svc.cluster.local.
+
+; ── Pod DNS Records ──
+; Format: <pod-ip-dashed>.<namespace>.pod.cluster.local
+10-244-0-10.default.pod             IN  A   10.244.0.10
+10-244-0-20.production.pod          IN  A   10.244.0.20

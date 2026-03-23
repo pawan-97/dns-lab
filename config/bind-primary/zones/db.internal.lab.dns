@@ -1,0 +1,34 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Zone: internal.lab.dns - For split-horizon / private DNS labs
+; This zone is only accessible from the internal network
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    3600
+$ORIGIN internal.lab.dns.
+
+@       IN  SOA     ns1.lab.dns. admin.lab.dns. (
+                    2024032301  ; Serial
+                    3600        ; Refresh
+                    900         ; Retry
+                    604800      ; Expire
+                    86400       ; Negative Cache TTL
+                    )
+
+@       IN  NS      ns1.lab.dns.
+
+; Internal-only services (different IPs than public)
+db              IN  A       172.26.0.50
+redis           IN  A       172.26.0.51
+rabbitmq        IN  A       172.26.0.52
+elasticsearch   IN  A       172.26.0.53
+vault           IN  A       172.26.0.54
+jenkins         IN  A       172.26.0.55
+
+; Internal API endpoints
+api             IN  A       172.26.0.60
+admin           IN  A       172.26.0.61
+grafana         IN  A       172.26.0.62
+prometheus      IN  A       172.26.0.63
+
+; Internal-only TXT record for verification
+@       IN  TXT     "internal-zone-marker: this should not be visible externally"

@@ -1,0 +1,59 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Zone: mail-lab.dns - Dedicated zone for email & DNS exercises
+; Contains comprehensive email-related DNS records
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    3600
+$ORIGIN mail-lab.dns.
+
+@       IN  SOA     ns1.lab.dns. admin.mail-lab.dns. (
+                    2024032301  ; Serial
+                    3600        ; Refresh
+                    900         ; Retry
+                    604800      ; Expire
+                    86400       ; Negative Cache TTL
+                    )
+
+@       IN  NS      ns1.lab.dns.
+
+; ── Mail Exchange Records ──
+; Priority: lower = higher priority
+@       IN  MX  10  mx1.mail-lab.dns.       ; Primary mail server
+@       IN  MX  20  mx2.mail-lab.dns.       ; Secondary mail server
+@       IN  MX  50  mx-backup.mail-lab.dns. ; Backup mail server
+
+; ── A Records for mail servers ──
+mx1             IN  A       172.25.0.60
+mx2             IN  A       172.25.0.60
+mx-backup       IN  A       172.25.0.60
+webmail         IN  A       172.25.0.60
+autodiscover    IN  A       172.25.0.60
+autoconfig      IN  A       172.25.0.60
+
+; ── SPF Record ──
+; Specifies which servers are authorized to send email
+@       IN  TXT     "v=spf1 ip4:172.25.0.60 mx a:mx1.mail-lab.dns a:mx2.mail-lab.dns ~all"
+
+; ── DKIM Records ──
+; Domain Keys Identified Mail - cryptographic signature
+default._domainkey  IN  TXT     "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC3bJFTTTMKABGZVsGPh1Yxwoge39tTRCkq"
+
+; Multiple DKIM selectors (common in production)
+google._domainkey   IN  TXT     "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDummyGoogleKey"
+ses._domainkey      IN  TXT     "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDummyAWSSESKey"
+
+; ── DMARC Record ──
+; Domain-based Message Authentication, Reporting & Conformance
+_dmarc          IN  TXT     "v=DMARC1; p=reject; sp=quarantine; adkim=s; aspf=s; rua=mailto:dmarc-reports@mail-lab.dns; ruf=mailto:dmarc-forensics@mail-lab.dns; fo=1; pct=100"
+
+; ── MTA-STS Record ──
+_mta-sts        IN  TXT     "v=STSv1; id=20240323"
+
+; ── TLS Reporting ──
+_smtp._tls      IN  TXT     "v=TLSRPTv1; rua=mailto:tls-reports@mail-lab.dns"
+
+; ── Autodiscover records for email clients ──
+_autodiscover._tcp  IN  SRV     0 0 443 autodiscover.mail-lab.dns.
+_submission._tcp    IN  SRV     0 0 587 mx1.mail-lab.dns.
+_imap._tcp          IN  SRV     0 0 143 mx1.mail-lab.dns.
+_imaps._tcp         IN  SRV     0 0 993 mx1.mail-lab.dns.

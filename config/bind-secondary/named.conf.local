@@ -1,0 +1,14 @@
+// Secondary zone - receives zone transfers from primary
+zone "lab.dns" {
+    type secondary;
+    file "/var/lib/bind/db.lab.dns";
+    masters { 172.25.0.10; };
+    allow-notify { 172.25.0.10; };
+};
+
+zone "0.25.172.in-addr.arpa" {
+    type secondary;
+    file "/var/lib/bind/db.172.25.0";
+    masters { 172.25.0.10; };
+    allow-notify { 172.25.0.10; };
+};

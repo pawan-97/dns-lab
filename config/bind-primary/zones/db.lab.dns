@@ -1,0 +1,138 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Zone: lab.dns - Primary Forward Zone
+; This zone contains ALL record types for learning exercises
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    3600        ; Default TTL: 1 hour
+$ORIGIN lab.dns.
+
+; ═══════════════════════════════════════════════════════════════════════════
+; SOA Record - Start of Authority
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  SOA     ns1.lab.dns. admin.lab.dns. (
+                    2024032301  ; Serial (YYYYMMDDNN format)
+                    3600        ; Refresh  (1 hour)
+                    900         ; Retry    (15 minutes)
+                    604800      ; Expire   (1 week)
+                    86400       ; Negative Cache TTL (1 day)
+                    )
+
+; ═══════════════════════════════════════════════════════════════════════════
+; NS Records - Nameserver Delegation
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  NS      ns1.lab.dns.
+@       IN  NS      ns2.lab.dns.
+
+; ═══════════════════════════════════════════════════════════════════════════
+; A Records - IPv4 Address Mapping
+; ═══════════════════════════════════════════════════════════════════════════
+ns1             IN  A       172.25.0.10
+ns2             IN  A       172.25.0.11
+resolver        IN  A       172.25.0.20
+coredns         IN  A       172.25.0.30
+
+; Web servers
+www             IN  A       172.25.0.50
+www2            IN  A       172.25.0.51
+webserver       IN  A       172.25.0.50
+
+; Round-robin DNS (load balancing lab)
+app             IN  A       172.25.0.50
+app             IN  A       172.25.0.51
+
+; Mail server
+mail            IN  A       172.25.0.60
+smtp            IN  A       172.25.0.60
+
+; Client
+client          IN  A       172.25.0.100
+
+; Monitor
+monitor         IN  A       172.25.0.70
+
+; ═══════════════════════════════════════════════════════════════════════════
+; AAAA Records - IPv6 Address Mapping
+; ═══════════════════════════════════════════════════════════════════════════
+www             IN  AAAA    fd00:25::50
+ipv6only        IN  AAAA    fd00:25::99
+
+; ═══════════════════════════════════════════════════════════════════════════
+; CNAME Records - Canonical Name (Aliases)
+; ═══════════════════════════════════════════════════════════════════════════
+web             IN  CNAME   www.lab.dns.
+ftp             IN  CNAME   www.lab.dns.
+blog            IN  CNAME   www.lab.dns.
+api             IN  CNAME   www.lab.dns.
+cdn             IN  CNAME   www.lab.dns.
+shop            IN  CNAME   www2.lab.dns.
+
+; ═══════════════════════════════════════════════════════════════════════════
+; MX Records - Mail Exchange
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  MX  10  mail.lab.dns.
+@       IN  MX  20  smtp.lab.dns.
+
+; ═══════════════════════════════════════════════════════════════════════════
+; TXT Records - Text records (SPF, verification, etc.)
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  TXT     "v=spf1 ip4:172.25.0.60 -all"
+@       IN  TXT     "google-site-verification=fake-verification-token"
+
+; DKIM record
+dkim._domainkey IN  TXT     "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC3bJFT"
+
+; DMARC record
+_dmarc          IN  TXT     "v=DMARC1; p=reject; rua=mailto:dmarc@lab.dns; ruf=mailto:forensics@lab.dns; pct=100"
+
+; ═══════════════════════════════════════════════════════════════════════════
+; SRV Records - Service Location
+; ═══════════════════════════════════════════════════════════════════════════
+; _service._proto.name TTL class SRV priority weight port target
+_http._tcp      IN  SRV     10 60 80  www.lab.dns.
+_https._tcp     IN  SRV     10 60 443 www.lab.dns.
+_sip._tcp       IN  SRV     10 50 5060 sip.lab.dns.
+_ldap._tcp      IN  SRV     10 0  389 ldap.lab.dns.
+
+; For Kubernetes-style service discovery
+_kubernetes._tcp IN  SRV     10 0 6443 api.lab.dns.
+
+; ═══════════════════════════════════════════════════════════════════════════
+; CAA Records - Certificate Authority Authorization
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  CAA     0 issue "letsencrypt.org"
+@       IN  CAA     0 issuewild "letsencrypt.org"
+@       IN  CAA     0 iodef "mailto:security@lab.dns"
+
+; ═══════════════════════════════════════════════════════════════════════════
+; LOC Record - Geographic Location
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  LOC     28 36 36.0 N 77 13 48.0 E 200m 10m 100m 10m
+
+; ═══════════════════════════════════════════════════════════════════════════
+; NAPTR Records - Naming Authority Pointer
+; ═══════════════════════════════════════════════════════════════════════════
+@       IN  NAPTR   100 10 "U" "E2U+sip" "!^.*$!sip:info@lab.dns!" .
+@       IN  NAPTR   100 20 "U" "E2U+http" "!^.*$!http://www.lab.dns!" .
+
+; ═══════════════════════════════════════════════════════════════════════════
+; Additional A records for SRV targets
+; ═══════════════════════════════════════════════════════════════════════════
+sip             IN  A       172.25.0.50
+ldap            IN  A       172.25.0.50
+
+; ═══════════════════════════════════════════════════════════════════════════
+; Subdomain delegations (for delegation labs)
+; ═══════════════════════════════════════════════════════════════════════════
+dev             IN  NS      ns1.lab.dns.
+dev             IN  A       172.25.0.50
+staging         IN  A       172.25.0.51
+
+; Wildcard record
+*.wild          IN  A       172.25.0.50
+
+; Short TTL record for propagation labs
+fast            IN  A       172.25.0.50
+                    60      ; 1 minute TTL - intentionally short
+
+; Long TTL record for comparison
+slow    86400   IN  A       172.25.0.50

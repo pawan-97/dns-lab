@@ -1,0 +1,216 @@
+###############################################################################
+#  DNS Learning Lab - Docker Compose
+#  A comprehensive lab environment for learning DNS from basics to advanced
+###############################################################################
+
+services:
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  BIND9 - Primary Authoritative DNS Server
+  #  Serves zones: lab.dns, 10.in-addr.arpa (reverse), mail.lab.dns
+  # ─────────────────────────────────────────────────────────────────────────────
+  bind-primary:
+    image: ubuntu/bind9:latest
+    container_name: bind-primary
+    hostname: ns1.lab.dns
+    ports:
+      - "5553:53/tcp"
+      - "5553:53/udp"
+    volumes:
+      - ./config/bind-primary/named.conf:/etc/bind/named.conf:ro
+      - ./config/bind-primary/named.conf.options:/etc/bind/named.conf.options:ro
+      - ./config/bind-primary/named.conf.local:/etc/bind/named.conf.local:ro
+      - ./config/bind-primary/zones:/etc/bind/zones:ro
+      - bind-primary-cache:/var/cache/bind
+    environment:
+      - TZ=UTC
+      - BIND9_USER=bind
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.10
+      dns-internal:
+        ipv4_address: 172.26.0.10
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "dig", "@127.0.0.1", "lab.dns", "SOA", "+short"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  BIND9 - Secondary DNS Server (for zone transfer labs)
+  # ─────────────────────────────────────────────────────────────────────────────
+  bind-secondary:
+    image: ubuntu/bind9:latest
+    container_name: bind-secondary
+    hostname: ns2.lab.dns
+    ports:
+      - "5554:53/tcp"
+      - "5554:53/udp"
+    volumes:
+      - ./config/bind-secondary/named.conf:/etc/bind/named.conf:ro
+      - ./config/bind-secondary/named.conf.options:/etc/bind/named.conf.options:ro
+      - ./config/bind-secondary/named.conf.local:/etc/bind/named.conf.local:ro
+      - bind-secondary-cache:/var/cache/bind
+      - bind-secondary-zones:/var/lib/bind
+    environment:
+      - TZ=UTC
+      - BIND9_USER=bind
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.11
+    depends_on:
+      bind-primary:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  Unbound - Recursive Resolver
+  #  Forwards to bind-primary for lab.dns, else uses real root servers
+  # ─────────────────────────────────────────────────────────────────────────────
+  unbound-resolver:
+    image: mvance/unbound:latest
+    container_name: unbound-resolver
+    hostname: resolver.lab.dns
+    ports:
+      - "5555:53/tcp"
+      - "5555:53/udp"
+    volumes:
+      - ./config/unbound/unbound.conf:/opt/unbound/etc/unbound/unbound.conf:ro
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.20
+    depends_on:
+      bind-primary:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  CoreDNS - Modern DNS Server (Kubernetes-style)
+  # ─────────────────────────────────────────────────────────────────────────────
+  coredns:
+    image: coredns/coredns:latest
+    container_name: coredns
+    hostname: coredns.lab.dns
+    ports:
+      - "5556:53/tcp"
+      - "5556:53/udp"
+      - "9153:9153"  # Prometheus metrics
+    volumes:
+      - ./config/coredns/Corefile:/Corefile:ro
+      - ./config/coredns/zones:/zones:ro
+    command: ["-conf", "/Corefile"]
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.30
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  DNS Client - Interactive shell with all DNS tools
+  # ─────────────────────────────────────────────────────────────────────────────
+  dns-client:
+    build:
+      context: ./config/dns-client
+      dockerfile: Dockerfile
+    container_name: dns-client
+    hostname: client.lab.dns
+    stdin_open: true
+    tty: true
+    volumes:
+      - ./labs:/labs:ro
+      - ./scripts:/scripts:ro
+    dns:
+      - 172.25.0.20  # Use unbound as default resolver
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.100
+      dns-internal:
+        ipv4_address: 172.26.0.100
+    depends_on:
+      - bind-primary
+      - bind-secondary
+      - unbound-resolver
+      - coredns
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  Web Server - For A/CNAME/AAAA record verification
+  # ─────────────────────────────────────────────────────────────────────────────
+  webserver:
+    image: nginx:alpine
+    container_name: webserver
+    hostname: www.lab.dns
+    volumes:
+      - ./config/webserver/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./config/webserver/html:/usr/share/nginx/html:ro
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.50
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  Web Server 2 - For load balancing / failover labs
+  # ─────────────────────────────────────────────────────────────────────────────
+  webserver2:
+    image: nginx:alpine
+    container_name: webserver2
+    hostname: www2.lab.dns
+    volumes:
+      - ./config/webserver2/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./config/webserver2/html:/usr/share/nginx/html:ro
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.51
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  Mail Server (mock) - For MX / SPF / DKIM / DMARC labs
+  # ─────────────────────────────────────────────────────────────────────────────
+  mailserver:
+    image: python:3.11-alpine
+    container_name: mailserver
+    hostname: mail.lab.dns
+    working_dir: /app
+    volumes:
+      - ./config/mailserver/server.py:/app/server.py:ro
+    command: ["python", "/app/server.py"]
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.60
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  #  DNS Query Logger / Monitor (for observability labs)
+  # ─────────────────────────────────────────────────────────────────────────────
+  dns-monitor:
+    build:
+      context: ./config/dns-monitor
+      dockerfile: Dockerfile
+    container_name: dns-monitor
+    hostname: monitor.lab.dns
+    volumes:
+      - dns-logs:/var/log/dns
+    networks:
+      dns-public:
+        ipv4_address: 172.25.0.70
+    restart: unless-stopped
+
+volumes:
+  bind-primary-cache:
+  bind-secondary-cache:
+  bind-secondary-zones:
+  dns-logs:
+
+networks:
+  dns-public:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/24
+          gateway: 172.25.0.1
+  dns-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.26.0.0/24
+          gateway: 172.26.0.1

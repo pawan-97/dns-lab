@@ -1,0 +1,45 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Forward Zone: lab.dns
+// ─────────────────────────────────────────────────────────────────────────────
+zone "lab.dns" {
+    type primary;
+    file "/etc/bind/zones/db.lab.dns";
+    allow-transfer { 172.25.0.11; };
+    also-notify { 172.25.0.11; };
+    notify yes;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reverse Zone: 172.25.0.0/24
+// ─────────────────────────────────────────────────────────────────────────────
+zone "0.25.172.in-addr.arpa" {
+    type primary;
+    file "/etc/bind/zones/db.172.25.0";
+    allow-transfer { 172.25.0.11; };
+    notify yes;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Internal Zone: internal.lab.dns (Split-horizon - internal view)
+// ─────────────────────────────────────────────────────────────────────────────
+zone "internal.lab.dns" {
+    type primary;
+    file "/etc/bind/zones/db.internal.lab.dns";
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Zone for DNSSEC exercises: secure.lab.dns
+// ─────────────────────────────────────────────────────────────────────────────
+zone "secure.lab.dns" {
+    type primary;
+    file "/etc/bind/zones/db.secure.lab.dns";
+    // DNSSEC signing can be enabled during exercises
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Zone for email exercises: mail-lab.dns
+// ─────────────────────────────────────────────────────────────────────────────
+zone "mail-lab.dns" {
+    type primary;
+    file "/etc/bind/zones/db.mail-lab.dns";
+};

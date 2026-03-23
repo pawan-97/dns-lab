@@ -1,0 +1,30 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Reverse Zone: 172.25.0.0/24
+; Maps IP addresses back to hostnames (PTR records)
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    3600
+$ORIGIN 0.25.172.in-addr.arpa.
+
+@       IN  SOA     ns1.lab.dns. admin.lab.dns. (
+                    2024032301  ; Serial
+                    3600        ; Refresh
+                    900         ; Retry
+                    604800      ; Expire
+                    86400       ; Negative Cache TTL
+                    )
+
+; Nameservers
+@       IN  NS      ns1.lab.dns.
+@       IN  NS      ns2.lab.dns.
+
+; PTR Records - Reverse DNS lookups
+10      IN  PTR     ns1.lab.dns.
+11      IN  PTR     ns2.lab.dns.
+20      IN  PTR     resolver.lab.dns.
+30      IN  PTR     coredns.lab.dns.
+50      IN  PTR     www.lab.dns.
+51      IN  PTR     www2.lab.dns.
+60      IN  PTR     mail.lab.dns.
+70      IN  PTR     monitor.lab.dns.
+100     IN  PTR     client.lab.dns.

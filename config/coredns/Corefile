@@ -1,0 +1,55 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CoreDNS Configuration - Kubernetes-style DNS
+# This mimics how CoreDNS works in a Kubernetes cluster
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Kubernetes-style cluster.local zone ──
+cluster.local:53 {
+    log
+    errors
+    health {
+        lameduck 5s
+    }
+    ready
+
+    # Serve the cluster.local zone from file
+    file /zones/db.cluster.local cluster.local
+
+    # Prometheus metrics
+    prometheus :9153
+
+    # Cache with specific TTL
+    cache 30
+
+    # Loop detection
+    loop
+
+    # Load balancing
+    loadbalance round_robin
+}
+
+# ── Lab zone forwarding ──
+lab.dns:53 {
+    log
+    errors
+    forward . 172.25.0.10
+    cache 60
+    prometheus :9153
+}
+
+# ── Reverse DNS ──
+0.25.172.in-addr.arpa:53 {
+    log
+    errors
+    forward . 172.25.0.10
+    cache 60
+}
+
+# ── Default (forward to upstream) ──
+.:53 {
+    log
+    errors
+    forward . 8.8.8.8 1.1.1.1
+    cache 30
+    prometheus :9153
+}

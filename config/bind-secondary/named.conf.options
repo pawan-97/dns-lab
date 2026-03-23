@@ -1,0 +1,19 @@
+options {
+    directory "/var/cache/bind";
+    allow-query { any; };
+    recursion no;
+    dnssec-validation auto;
+    listen-on { any; };
+    listen-on-v6 { any; };
+    querylog yes;
+    version "DNS Lab Secondary";
+};
+
+logging {
+    channel default_log {
+        file "/var/cache/bind/named.log" versions 3 size 5m;
+        severity info;
+        print-time yes;
+    };
+    category default { default_log; };
+};

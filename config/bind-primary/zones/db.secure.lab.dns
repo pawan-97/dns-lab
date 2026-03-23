@@ -1,0 +1,22 @@
+; ─────────────────────────────────────────────────────────────────────────────
+; Zone: secure.lab.dns - For DNSSEC exercises
+; ─────────────────────────────────────────────────────────────────────────────
+
+$TTL    3600
+$ORIGIN secure.lab.dns.
+
+@       IN  SOA     ns1.lab.dns. admin.lab.dns. (
+                    2024032301  ; Serial
+                    3600        ; Refresh
+                    900         ; Retry
+                    604800      ; Expire
+                    86400       ; Negative Cache TTL
+                    )
+
+@       IN  NS      ns1.lab.dns.
+
+; Records to be protected by DNSSEC
+www             IN  A       172.25.0.50
+api             IN  A       172.25.0.50
+@       IN  MX  10  mail.lab.dns.
+@       IN  TXT     "v=spf1 ip4:172.25.0.60 -all"
